@@ -2,7 +2,11 @@ use super::*;
 use tempfile::TempDir;
 
 fn fixture() -> (TempDir, PathBuf) {
-    let temp = tempfile::tempdir().unwrap();
+    // Windows normally places temp directories inside the blocked AppData tree.
+    let temp = tempfile::Builder::new()
+        .prefix("mahdero-test-")
+        .tempdir_in(std::env::current_dir().unwrap())
+        .unwrap();
     let canonical = fs::canonicalize(temp.path()).unwrap();
     let root = PathBuf::from(canonical.to_str().unwrap().strip_prefix(r"\\?\").unwrap()).join("approved");
     fs::create_dir(&root).unwrap();
@@ -43,6 +47,7 @@ fn junctions_cannot_be_selected_or_followed() {
     let (_temp, root) = fixture();
     let outside = root.with_file_name("outside");
     fs::create_dir(&outside).unwrap();
+    fs::create_dir(outside.join("child")).unwrap();
     fs::write(outside.join("secret.txt"), "secret").unwrap();
     let link = root.join("junction");
     let status = std::process::Command::new("cmd.exe")
