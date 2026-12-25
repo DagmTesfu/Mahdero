@@ -2,6 +2,7 @@
 
 use serde_json::{json, Value};
 use std::time::Duration;
+mod folders;
 
 const MODEL: &str = "llama3.2:3b";
 
@@ -36,6 +37,7 @@ async fn check_model() -> Result<(), String> {
 
 fn main() {
     tauri::Builder::default()
+        .manage(folders::Folders::default())
         .setup(|app| {
             tauri::WebviewWindowBuilder::from_config(app, &app.config().app.windows[0])?
                 .on_navigation(|url| {
@@ -45,7 +47,13 @@ fn main() {
                 .build()?;
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![check_model])
+        .invoke_handler(tauri::generate_handler![
+            check_model,
+            folders::folders,
+            folders::choose_folder,
+            folders::list_files,
+            folders::revoke_folder,
+        ])
         .run(tauri::generate_context!())
         .expect("Mahdero failed to start");
 }
