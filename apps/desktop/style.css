@@ -182,3 +182,33 @@ button:disabled {
   overflow: auto;
   padding-left: 1.3rem;
 }
+.modes {
+  display: flex;
+  gap: 0.35rem;
+  margin-bottom: 0.85rem;
+}
+.modes button {
+  justify-content: center;
+  padding: 0.55rem;
+}
+.results .ask {
+  background: #086c62;
+  color: white;
+  justify-content: center;
+}
+blockquote {
+  margin: 1.25rem 0;
+  padding-left: 1rem;
+  border-left: 3px solid #0b8171;
+  white-space: pre-wrap;
+  line-height: 1.75;
+}
+article a,
+summary {
+  color: #075e55;
+  cursor: pointer;
+}
+details {
+  padding: 0.8rem 0;
+  border-top: 1px solid #dfe7e5;
+}

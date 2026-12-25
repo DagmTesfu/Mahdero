@@ -1,7 +1,7 @@
 use super::*;
 use tempfile::TempDir;
 
-fn fixture() -> (TempDir, PathBuf) {
+pub(crate) fn fixture() -> (TempDir, PathBuf) {
     // Windows normally places temp directories inside the blocked AppData tree.
     let temp = tempfile::Builder::new()
         .prefix("mahdero-test-")

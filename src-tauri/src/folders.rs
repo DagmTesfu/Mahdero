@@ -1,8 +1,8 @@
 use serde::Serialize;
 pub(crate) mod extract;
-mod index;
+pub(crate) mod index;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 use std::{
     collections::HashMap,
     fs::{self, File, OpenOptions},
@@ -189,8 +189,8 @@ pub struct Listing {
     visited: usize,
 }
 
-struct Grant {
-    root: PathBuf,
+pub(crate) struct Grant {
+    pub(crate) root: PathBuf,
     identity: Identity,
     excluded: Vec<String>,
     revoked: AtomicBool,
@@ -198,7 +198,7 @@ struct Grant {
 }
 
 impl Grant {
-    fn new(root: PathBuf, excluded: Vec<String>) -> Result<Self, &'static str> {
+    pub(crate) fn new(root: PathBuf, excluded: Vec<String>) -> Result<Self, &'static str> {
         let (_, identity) = pin_root(&root)?;
         Ok(Self {
             root,
@@ -221,7 +221,7 @@ impl Grant {
         self.scan_with(None)
     }
 
-    fn refresh(&self) -> Result<Listing, &'static str> {
+    pub(crate) fn refresh(&self) -> Result<Listing, &'static str> {
         let mut slot = self.index.try_lock().map_err(|_| "Folder is busy.")?;
         self.active()?;
         if slot.is_none() {
@@ -235,10 +235,25 @@ impl Grant {
     }
 
     fn search(&self, query: &str) -> Result<Vec<index::Hit>, &'static str> {
+        self.with_index(|db| db.search(query))
+    }
+
+    pub(crate) fn evidence(&self, terms: &str) -> Result<Vec<index::Hit>, &'static str> {
+        self.with_index(|db| db.evidence(terms))
+    }
+
+    pub(crate) fn verify(&self, hit: &index::Hit) -> Result<bool, &'static str> {
+        self.with_index(|db| db.contains(hit))
+    }
+
+    fn with_index<T: Default>(
+        &self,
+        read: impl FnOnce(&index::Index) -> Result<T, &'static str>,
+    ) -> Result<T, &'static str> {
         let mut slot = self.index.try_lock().map_err(|_| "Folder is busy.")?;
         self.active()?;
         let Some(db) = slot.as_ref() else {
-            return Ok(vec![]);
+            return Ok(T::default());
         };
         let Ok((_pins, identity)) = pin_root(&self.root) else {
             *slot = None;
@@ -248,7 +263,7 @@ impl Grant {
             *slot = None;
             return Err("Folder changed. Approve it again.");
         }
-        let hits = db.search(query)?;
+        let hits = read(db)?;
         self.active()?;
         Ok(hits)
     }
@@ -344,7 +359,14 @@ pub struct Folder {
 }
 
 impl Folders {
-    fn add(&self, grant: Grant) -> Result<(), &'static str> {
+    pub(crate) fn approved(&self) -> Result<Vec<Arc<Grant>>, &'static str> {
+        self.0
+            .lock()
+            .map(|map| map.values().cloned().collect())
+            .map_err(|_| "Folder access unavailable.")
+    }
+
+    pub(crate) fn add(&self, grant: Grant) -> Result<(), &'static str> {
         let mut map = self.0.lock().map_err(|_| "Folder access unavailable.")?;
         if map.values().any(|g| g.root == grant.root) {
             return Err("Folder already approved.");
@@ -362,7 +384,7 @@ impl Folders {
             .ok_or("Folder access unavailable.")
     }
 
-    fn remove(&self, id: &str) -> Result<(), &'static str> {
+    pub(crate) fn remove(&self, id: &str) -> Result<(), &'static str> {
         let mut map = self.0.lock().map_err(|_| "Folder access unavailable.")?;
         let grant = map.remove(id).ok_or("Folder access unavailable.")?;
         grant.revoked.store(true, Ordering::Release);
@@ -425,6 +447,7 @@ pub async fn list_files(app: tauri::AppHandle, id: String) -> Result<Listing, &'
 #[tauri::command]
 pub async fn revoke_folder(app: tauri::AppHandle, id: String) -> Result<(), &'static str> {
     use tauri::Manager;
+    app.state::<crate::ai::Requests>().cancel_all();
     tauri::async_runtime::spawn_blocking(move || app.state::<Folders>().remove(&id))
         .await
         .map_err(|_| "Could not revoke access.")?
@@ -433,6 +456,7 @@ pub async fn revoke_folder(app: tauri::AppHandle, id: String) -> Result<(), &'st
 #[tauri::command]
 pub async fn index_folder(app: tauri::AppHandle, id: String) -> Result<Listing, &'static str> {
     use tauri::Manager;
+    app.state::<crate::ai::Requests>().cancel_all();
     let grant = app.state::<Folders>().get(&id)?;
     tauri::async_runtime::spawn_blocking(move || grant.refresh())
         .await

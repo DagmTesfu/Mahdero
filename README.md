@@ -2,9 +2,11 @@
 
 A local desktop workspace for finding files, inspecting matches and reviewing proposed copies.
 
-## Sprints 1–3
+## Sprints 1–4
 
 The browser preview searches six synthetic records. The Windows workspace searches approved files by path and content. Settings tests the installed Ollama model with a fixed prompt.
+
+**Keywords** searches the local indexes without Ollama. Choose **Ask AI**, enter a question and select **Ask Mahdero** to send the question and up to six short passages to the local Ollama service. The model selects passage numbers. Mahdero verifies each selection against the active index and shows the original text with numbered file citations. Missing evidence, invalid output or a changed index yields no answer. Cancel a request or switch modes to return to keyword search. Launch the desktop executable with `--offline` to disable all model requests for that session.
 
 Open **Folders**, optionally enter names to exclude, choose a folder and confirm the native prompt. Select **Index folder**, then open **Workspace** to search. **Refresh index** reuses unchanged files and removes stale entries. Each grant has its own in-memory SQLite FTS5 database. **Revoke access** cancels indexing and drops that database. Closing the app clears every grant and index.
 

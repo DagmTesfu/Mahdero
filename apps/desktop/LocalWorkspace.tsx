@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { FileText, Folder as FolderIcon, Search } from "lucide-react";
 import type { Folder } from "./Folders";
@@ -11,14 +11,60 @@ type Hit = {
   score: number;
 };
 type Result = Hit & { root: string };
+type Citation = { path: string; quote: string };
 
 export function LocalWorkspace({ openFolders }: { openFolders: () => void }) {
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState("");
   const [results, setResults] = useState<Result[]>([]);
   const [status, setStatus] = useState("Searching…");
+  const [asking, setAsking] = useState(false);
+  const [answer, setAnswer] = useState<Citation[]>([]);
+  const [busy, setBusy] = useState(false);
+  const request = useRef<string | null>(null);
+
+  function cancel() {
+    const requestId = request.current;
+    request.current = null;
+    if (requestId) void invoke("cancel_ask", { requestId }).catch(() => {});
+  }
+
+  useEffect(() => cancel, []);
+
+  function resetAnswer() {
+    cancel();
+    setBusy(false);
+    setAnswer([]);
+    setStatus("");
+  }
+
+  async function ask() {
+    if (!query.trim() || busy) return;
+    const requestId = crypto.randomUUID();
+    request.current = requestId;
+    setAnswer([]);
+    setBusy(true);
+    setStatus("Checking indexed passages with Ollama…");
+    try {
+      const citations = await invoke<Citation[]>("ask", {
+        question: query,
+        requestId,
+      });
+      if (request.current !== requestId) return;
+      setAnswer(citations);
+      setStatus("");
+    } catch (error) {
+      if (request.current === requestId) setStatus(String(error));
+    } finally {
+      if (request.current === requestId) {
+        request.current = null;
+        setBusy(false);
+      }
+    }
+  }
 
   useEffect(() => {
+    if (asking) return;
     let cancelled = false;
     setStatus("Searching…");
     setResults([]);
@@ -57,41 +103,88 @@ export function LocalWorkspace({ openFolders }: { openFolders: () => void }) {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [query]);
+  }, [query, asking]);
 
   const file = results.find((item) => item.id === selected) ?? results[0];
   return (
     <>
       <section className="results" aria-label="Search results">
         <h1>Workspace</h1>
+        <div className="modes" role="group" aria-label="Search mode">
+          <button
+            aria-pressed={!asking}
+            onClick={() => {
+              resetAnswer();
+              setAsking(false);
+            }}
+          >
+            Keywords
+          </button>
+          <button
+            aria-pressed={asking}
+            onClick={() => {
+              resetAnswer();
+              setAsking(true);
+            }}
+          >
+            Ask AI
+          </button>
+        </div>
         <label>
           <Search />
           <input
             type="search"
-            aria-label="Search indexed files"
-            placeholder="Search indexed files"
+            aria-label={asking ? "Question" : "Search indexed files"}
+            placeholder={
+              asking ? "Ask about indexed files" : "Search indexed files"
+            }
             value={query}
+            onKeyDown={(event) => {
+              if (asking && event.key === "Enter") void ask();
+            }}
             onChange={(event) => {
+              if (asking) resetAnswer();
               setQuery(event.target.value);
               setSelected("");
             }}
           />
         </label>
+        {asking && (
+          <>
+            <p>Ollama uses passages from approved indexes on this computer.</p>
+            {busy ? (
+              <button
+                className="ask"
+                onClick={() => {
+                  resetAnswer();
+                  setStatus("Cancelled.");
+                }}
+              >
+                Cancel
+              </button>
+            ) : (
+              <button className="ask" disabled={!query.trim()} onClick={ask}>
+                Ask Mahdero
+              </button>
+            )}
+          </>
+        )}
         <p role="status">{status}</p>
-        {results.map((item) => (
-          <button
-            key={item.id}
-            aria-pressed={item === file}
-            onClick={() => setSelected(item.id)}
-          >
-            <FileText />
-            <span>
-              {item.name}
-              <small>{item.root}</small>
-            </span>
-          </button>
-        ))}
-        {!results.length && (
+        {!asking &&
+          results.map((item) => (
+            <button
+              key={item.id}
+              aria-pressed={item === file}
+              onClick={() => setSelected(item.id)}
+            >
+              <FileText />
+              <span>
+                {item.name}
+                <small>{item.root}</small>
+              </span>
+            </button>
+          ))}
+        {!asking && !results.length && (
           <button onClick={openFolders}>
             <FolderIcon />
             Manage folders
@@ -99,7 +192,29 @@ export function LocalWorkspace({ openFolders }: { openFolders: () => void }) {
         )}
       </section>
       <article aria-label="Preview">
-        {file && (
+        {asking && answer.length > 0 && (
+          <>
+            <h1>Answer</h1>
+            {answer.map((citation, i) => (
+              <blockquote key={citation.path}>
+                {citation.quote}{" "}
+                <a href={`#citation-${i}`} aria-label={`Source ${i + 1}`}>
+                  [{i + 1}]
+                </a>
+              </blockquote>
+            ))}
+            <h2>Sources</h2>
+            {answer.map((citation, i) => (
+              <details key={citation.path} id={`citation-${i}`}>
+                <summary>
+                  [{i + 1}] {citation.path}
+                </summary>
+                <p>{citation.quote}</p>
+              </details>
+            ))}
+          </>
+        )}
+        {!asking && file && (
           <>
             <header>
               <FolderIcon size={17} />

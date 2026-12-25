@@ -2109,6 +2109,7 @@ dependencies = [
 name = "mahdero"
 version = "0.1.0"
 dependencies = [
+ "futures-util",
  "pdf-extract",
  "quick-xml 0.42.0",
  "reqwest 0.12.28",
@@ -2119,6 +2120,7 @@ dependencies = [
  "tauri",
  "tauri-build",
  "tempfile",
+ "tokio",
  "uuid",
  "windows-sys 0.61.2",
  "zip",

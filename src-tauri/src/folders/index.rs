@@ -12,11 +12,11 @@ pub(super) struct Index(Connection);
 
 #[derive(Serialize)]
 pub struct Hit {
-    id: String,
-    name: String,
+    pub(crate) id: String,
+    pub(crate) name: String,
     modified: i64,
-    preview: String,
-    score: f64,
+    pub(crate) preview: String,
+    pub(crate) score: f64,
 }
 
 impl Index {
@@ -52,23 +52,44 @@ impl Index {
     }
 
     pub(super) fn search(&self, query: &str) -> Result<Vec<Hit>, &'static str> {
+        self.find(query, false)
+    }
+
+    pub(super) fn evidence(&self, query: &str) -> Result<Vec<Hit>, &'static str> {
+        self.find(query, true)
+    }
+
+    pub(super) fn contains(&self, hit: &Hit) -> Result<bool, &'static str> {
+        self.0
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM files WHERE id=?1 AND path=?2 AND instr(body,?3)>0)",
+                params![hit.id, hit.name, hit.preview],
+                |row| row.get(0),
+            )
+            .map_err(|_| ERROR)
+    }
+
+    fn find(&self, query: &str, evidence: bool) -> Result<Vec<Hit>, &'static str> {
         let terms: Vec<_> = query
             .split(|c: char| !c.is_alphanumeric())
             .filter(|s| !s.is_empty())
             .take(16)
             .map(|s| format!("\"{s}\"*"))
             .collect();
-        if terms.is_empty() && !query.trim().is_empty() {
+        if terms.is_empty() && (evidence || !query.trim().is_empty()) {
             return Ok(vec![]);
         }
         let sql = if terms.is_empty() {
             "SELECT id, path, modified, substr(body,1,1200), 0.0 FROM files ORDER BY modified DESC, path LIMIT 100"
+        } else if evidence {
+            "SELECT id, path, modified, snippet(files,1,'','','',42), bm25(files,2.0,1.0)
+             FROM files WHERE files MATCH ?1 ORDER BY 5, modified DESC, path LIMIT 8"
         } else {
             "SELECT id, path, modified, snippet(files,1,'','',' … ',48), bm25(files,5.0,1.0)
              FROM files WHERE files MATCH ?1 ORDER BY 5, modified DESC, path LIMIT 100"
         };
         let mut stmt = self.0.prepare(sql).map_err(|_| ERROR)?;
-        let expression = terms.join(" AND ");
+        let expression = terms.join(if evidence { " OR " } else { " AND " });
         let mut rows = if terms.is_empty() {
             stmt.query([])
         } else {
