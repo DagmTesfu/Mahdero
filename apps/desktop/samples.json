@@ -1,0 +1,38 @@
+[
+  {
+    "name": "resume_draft.docx",
+    "folder": "Career",
+    "date": "2026-04-02",
+    "body": "Alex Morgan\nSoftware developer\n\nBuilt a scheduling API for a community library. Implemented reservation handling and automated integration tests."
+  },
+  {
+    "name": "Networking.md",
+    "folder": "Lectures",
+    "date": "2026-03-25",
+    "body": "Transport layer\n\nTCP delivers an ordered stream of bytes. A receiver acknowledges the next byte it expects, allowing the sender to retransmit missing data."
+  },
+  {
+    "name": "Project brief.pdf",
+    "folder": "Projects",
+    "date": "2026-03-18",
+    "body": "Library reservations\n\nThe project uses a REST API to reserve books. Each reservation expires after 48 hours if the reader has not collected the book."
+  },
+  {
+    "name": "Meeting notes.txt",
+    "folder": "Projects",
+    "date": "2026-03-12",
+    "body": "The team agreed to test the reservation flow with three branches before expanding the pilot."
+  },
+  {
+    "name": "resume.docx",
+    "folder": "Career",
+    "date": "2025-11-08",
+    "body": "Alex Morgan\nDeveloper intern\n\nMaintained a catalog of library resources and improved the search interface."
+  },
+  {
+    "name": "Revision plan.md",
+    "folder": "Lectures",
+    "date": "2025-10-20",
+    "body": "Monday — review network addressing.\nTuesday — study TCP congestion control.\nWednesday — practice routing problems."
+  }
+]

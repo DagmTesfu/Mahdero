@@ -1,0 +1,28 @@
+{
+  "productName": "Mahdero",
+  "version": "0.1.0",
+  "identifier": "com.dagmtesfu.mahdero",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://127.0.0.1:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../apps/desktop/dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "create": false,
+        "title": "Mahdero",
+        "width": 1120,
+        "height": 720,
+        "minWidth": 820,
+        "minHeight": 540
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost; object-src 'none'; frame-src 'none'; base-uri 'none'",
+      "capabilities": []
+    }
+  },
+  "bundle": { "active": false, "icon": ["icons/icon.ico"] }
+}

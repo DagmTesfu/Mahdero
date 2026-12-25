@@ -1,0 +1,51 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+use serde_json::{json, Value};
+use std::time::Duration;
+
+const MODEL: &str = "llama3.2:3b";
+
+#[tauri::command]
+async fn check_model() -> Result<(), String> {
+    let client = reqwest::Client::builder()
+        .no_proxy()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(Duration::from_secs(30))
+        .build()
+        .map_err(|_| "Could not initialize the local connection.")?;
+    let response = client
+        .post("http://127.0.0.1:11434/api/generate")
+        .json(&json!({
+            "model": MODEL, "prompt": "Reply only with OK", "stream": false,
+            "options": {"num_predict": 8, "temperature": 0}
+        }))
+        .send().await.map_err(|_| "Start Ollama and try again.")?;
+    if response.status() == 404 {
+        return Err(format!("Install {MODEL} in Ollama and try again."));
+    }
+    if !response.status().is_success() {
+        return Err("Ollama could not run the model.".into());
+    }
+    let result: Value = response.json().await.map_err(|_| "Invalid Ollama response.")?;
+    if result["done"] == true && result["response"].as_str().is_some_and(|s| !s.trim().is_empty()) {
+        Ok(())
+    } else {
+        Err("The model returned no text.".into())
+    }
+}
+
+fn main() {
+    tauri::Builder::default()
+        .setup(|app| {
+            tauri::WebviewWindowBuilder::from_config(app, &app.config().app.windows[0])?
+                .on_navigation(|url| {
+                    matches!(url.origin().ascii_serialization().as_str(), "http://tauri.localhost" | "https://tauri.localhost")
+                        || (cfg!(debug_assertions) && url.origin().ascii_serialization() == "http://127.0.0.1:1420")
+                })
+                .build()?;
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![check_model])
+        .run(tauri::generate_context!())
+        .expect("Mahdero failed to start");
+}
