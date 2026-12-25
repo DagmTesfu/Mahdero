@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { FileText, Folder, Search, Settings, Library, Cpu } from "lucide-react";
 import { search } from "./search";
+import { Folders } from "./Folders";
 import "./style.css";
 
 function ModelSettings() {
@@ -45,7 +46,7 @@ function ModelSettings() {
 }
 
 function App() {
-  const [settings, setSettings] = useState(false);
+  const [page, setPage] = useState("workspace");
   const [query, setQuery] = useState("");
   const [selected, select] = useState("");
   const results = search(query);
@@ -57,17 +58,32 @@ function App() {
           <img src="/mark.png" alt="" />
           Mahdero
         </strong>
-        <button aria-current={!settings} onClick={() => setSettings(false)}>
+        <button
+          aria-current={page === "workspace"}
+          onClick={() => setPage("workspace")}
+        >
           <Library />
           Workspace
         </button>
-        <button aria-current={settings} onClick={() => setSettings(true)}>
+        <button
+          aria-current={page === "folders"}
+          onClick={() => setPage("folders")}
+        >
+          <Folder />
+          Folders
+        </button>
+        <button
+          aria-current={page === "settings"}
+          onClick={() => setPage("settings")}
+        >
           <Settings />
           Settings
         </button>
         <small>Sample workspace</small>
       </nav>
-      {settings ? (
+      {page === "folders" ? (
+        <Folders />
+      ) : page === "settings" ? (
         <ModelSettings />
       ) : (
         <>

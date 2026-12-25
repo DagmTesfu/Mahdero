@@ -2,16 +2,20 @@
 
 A local desktop workspace for finding files, inspecting matches and reviewing proposed copies.
 
-## Sprint 1
+## Sprints 1 and 2
 
-The workspace searches six synthetic records by filename and body. Try “TCP” or “project”. Settings tests the installed Ollama model with a fixed prompt. The demo has no access to personal folders.
+The workspace searches six synthetic records by filename and body. Try “TCP” or “project”. Settings tests the installed Ollama model with a fixed prompt.
+
+In the Windows desktop app, open **Folders**, optionally enter names to exclude, choose a folder and confirm the native prompt. **List files** enumerates names under that root. **Revoke access** clears the listing and invalidates the grant. Closing the app clears every grant. The browser preview supports sample search only.
+
+The scanner accepts visible folders on fixed local drives. It checks the selected directory's identity each time, pins directory handles during enumeration and skips reparse points, hidden and system entries, credential locations and excluded names. It stops at 10,000 entries or 32 levels. Each approval is independent. Revoking one root leaves any other explicitly approved roots in effect. The scanner lists metadata only.
 
 Use Node 24 and run `npm ci`, then `npm run dev` for the browser preview. Run `npm test` for search checks. On Windows, install Rust stable MSVC, Visual Studio C++ Build Tools with the Windows SDK, and WebView2. Run `npm run desktop` for the native window or `npm run package` for a release executable. The model check uses Ollama on port 11434 with llama3.2:3b.
 
 ## MVP checkpoints
 
 1. Desktop shell, sample search, preview and local runtime check. Verify the Windows build before proceeding.
-2. Folder selection and revocation. Test exclusions, traversal and links before reading real files.
+2. Folder selection and revocation. Run `cargo test --manifest-path src-tauri/Cargo.toml --locked` on Windows to check exclusions, traversal, junctions, replacement and revocation.
 3. Incremental local SQLite FTS5 index, supported document parsers, refresh and error reporting.
 4. Local answers with verified excerpts, source references and keyword fallback.
 5. Review exact copy plans, conflicts and approval. Reject expired or changed plans.
@@ -21,6 +25,6 @@ Use Node 24 and run `npm ci`, then `npm run dev` for the browser preview. Run `n
 
 ## Security boundaries
 
-The renderer and document contents are untrusted. The only application command accepts no user parameters. It sends a fixed prompt to loopback with a timeout, without proxies or redirects. The renderer has no filesystem or shell grants.
+The renderer and document contents are untrusted. The model command sends a fixed prompt to loopback with a timeout, without proxies or redirects. Only the native picker supplies a root. The renderer can request a listing or revocation by grant ID and has no filesystem or shell grants.
 
 Future folder permissions and file operations belong in Rust. Reject paths outside granted roots and links that escape them. Revalidate grants and file identity at execution. Bind approval to the exact plan, journal each copy and preserve originals. Treat model output as proposals and verify all cited evidence against the index.
