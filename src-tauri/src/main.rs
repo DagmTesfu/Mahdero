@@ -11,16 +11,25 @@ async fn check_model() -> Result<(), String> {
     let client = reqwest::Client::builder()
         .no_proxy()
         .redirect(reqwest::redirect::Policy::none())
-        .timeout(Duration::from_secs(30))
+        .connect_timeout(Duration::from_secs(3))
+        .timeout(Duration::from_secs(120))
         .build()
         .map_err(|_| "Could not initialize the local connection.")?;
     let response = client
         .post("http://127.0.0.1:11434/api/generate")
         .json(&json!({
             "model": MODEL, "prompt": "Reply only with OK", "stream": false,
-            "options": {"num_predict": 8, "temperature": 0}
+            "options": {"num_ctx": 512, "num_predict": 8, "temperature": 0}
         }))
-        .send().await.map_err(|_| "Start Ollama and try again.")?;
+        .send()
+        .await
+        .map_err(|error| {
+            if error.is_timeout() {
+                "Ollama took too long to respond. Try again after the model loads."
+            } else {
+                "Start Ollama and try again."
+            }
+        })?;
     if response.status() == 404 {
         return Err(format!("Install {MODEL} in Ollama and try again."));
     }
