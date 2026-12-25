@@ -4,6 +4,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { FileText, Folder, Search, Settings, Library, Cpu } from "lucide-react";
 import { search } from "./search";
 import { Folders } from "./Folders";
+import { LocalWorkspace } from "./LocalWorkspace";
 import "./style.css";
 
 function ModelSettings() {
@@ -79,12 +80,14 @@ function App() {
           <Settings />
           Settings
         </button>
-        <small>Sample workspace</small>
+        <small>{isTauri() ? "Local workspace" : "Sample workspace"}</small>
       </nav>
       {page === "folders" ? (
         <Folders />
       ) : page === "settings" ? (
         <ModelSettings />
+      ) : isTauri() ? (
+        <LocalWorkspace openFolders={() => setPage("folders")} />
       ) : (
         <>
           <section className="results" aria-label="Search results">

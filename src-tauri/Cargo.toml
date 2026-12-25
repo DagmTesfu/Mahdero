@@ -4,15 +4,19 @@ version = "0.1.0"
 edition = "2021"
 
 [build-dependencies]
-tauri-build = "2"
+tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = "2"
+tauri = { version = "2", features = [] }
 reqwest = { version = "0.12", default-features = false, features = ["json"] }
 serde_json = "1"
 serde = { version = "1", features = ["derive"] }
 uuid = { version = "1", features = ["v4"] }
 rfd = "0.15"
+rusqlite = { version = "0.37", features = ["bundled"] }
+quick-xml = "0.42"
+zip = { version = "4.6", default-features = false, features = ["deflate"] }
+pdf-extract = "0.10"
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem"] }
 
 [dev-dependencies]

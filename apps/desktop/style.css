@@ -111,6 +111,7 @@ label:focus-within {
 article,
 .settings {
   padding: 2.25rem;
+  overflow-wrap: anywhere;
 }
 header {
   margin-bottom: 2rem;

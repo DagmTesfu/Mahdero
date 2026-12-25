@@ -36,8 +36,15 @@ async fn check_model() -> Result<(), String> {
     if !response.status().is_success() {
         return Err("Ollama could not run the model.".into());
     }
-    let result: Value = response.json().await.map_err(|_| "Invalid Ollama response.")?;
-    if result["done"] == true && result["response"].as_str().is_some_and(|s| !s.trim().is_empty()) {
+    let result: Value = response
+        .json()
+        .await
+        .map_err(|_| "Invalid Ollama response.")?;
+    if result["done"] == true
+        && result["response"]
+            .as_str()
+            .is_some_and(|s| !s.trim().is_empty())
+    {
         Ok(())
     } else {
         Err("The model returned no text.".into())
@@ -45,13 +52,24 @@ async fn check_model() -> Result<(), String> {
 }
 
 fn main() {
+    let mut args = std::env::args_os().skip(1);
+    if args.next().is_some_and(|arg| arg == "--extract") {
+        let ok = args
+            .next()
+            .and_then(|arg| arg.into_string().ok())
+            .is_some_and(|kind| folders::extract::worker(&kind));
+        std::process::exit(if ok { 0 } else { 1 });
+    }
     tauri::Builder::default()
         .manage(folders::Folders::default())
         .setup(|app| {
             tauri::WebviewWindowBuilder::from_config(app, &app.config().app.windows[0])?
                 .on_navigation(|url| {
-                    matches!(url.origin().ascii_serialization().as_str(), "http://tauri.localhost" | "https://tauri.localhost")
-                        || (cfg!(debug_assertions) && url.origin().ascii_serialization() == "http://127.0.0.1:1420")
+                    matches!(
+                        url.origin().ascii_serialization().as_str(),
+                        "http://tauri.localhost" | "https://tauri.localhost"
+                    ) || (cfg!(debug_assertions)
+                        && url.origin().ascii_serialization() == "http://127.0.0.1:1420")
                 })
                 .build()?;
             Ok(())
@@ -61,6 +79,8 @@ fn main() {
             folders::folders,
             folders::choose_folder,
             folders::list_files,
+            folders::index_folder,
+            folders::search_folder,
             folders::revoke_folder,
         ])
         .run(tauri::generate_context!())

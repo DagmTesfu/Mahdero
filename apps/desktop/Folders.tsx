@@ -2,9 +2,9 @@ import { useEffect, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { FolderOpen, RefreshCw } from "lucide-react";
 
-type Folder = { id: string; path: string; excluded: string[] };
+export type Folder = { id: string; path: string; excluded: string[] };
 type Listing = {
-  files: { id: string; name: string }[];
+  files: { id: string; name: string; error: string | null }[];
   skipped: number;
   limited: boolean;
 };
@@ -24,9 +24,9 @@ function FolderCard({
   async function refresh() {
     setBusy(true);
     setListing(undefined);
-    setMessage("Listing files…");
+    setMessage("Indexing files locally…");
     try {
-      setListing(await invoke<Listing>("list_files", { id: folder.id }));
+      setListing(await invoke<Listing>("index_folder", { id: folder.id }));
       setMessage("");
     } catch (error) {
       setMessage(String(error));
@@ -55,7 +55,7 @@ function FolderCard({
       <div className="actions">
         <button disabled={busy || revoking} onClick={refresh}>
           <RefreshCw />
-          {listing ? "Refresh" : "List files"}
+          {listing ? "Refresh index" : "Index folder"}
         </button>
         <button disabled={revoking} onClick={revoke}>
           Revoke access
@@ -65,12 +65,16 @@ function FolderCard({
       {listing && !revoking && (
         <>
           <p>
-            {listing.files.length} files · {listing.skipped} skipped
+            {listing.files.filter((file) => !file.error).length} indexed ·{" "}
+            {listing.skipped} skipped
             {listing.limited && " · 10,000 entry limit reached"}
           </p>
           <ul>
             {listing.files.map((file) => (
-              <li key={file.id}>{file.name}</li>
+              <li key={file.id}>
+                {file.name}
+                {file.error && <small>{file.error}</small>}
+              </li>
             ))}
           </ul>
         </>
@@ -120,8 +124,9 @@ export function Folders() {
     <section className="settings folders">
       <h1>Folder access</h1>
       <p>
-        Mahdero can list files in approved folders and their subfolders until
-        you close the app. Hidden files, system folders and links are skipped.
+        Choose a folder, then index it to search its files. The index stays on
+        this computer until you revoke access or close Mahdero. Hidden files,
+        system folders and links are skipped.
       </p>
       {isTauri() ? (
         <>

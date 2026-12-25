@@ -2,13 +2,13 @@
 
 A local desktop workspace for finding files, inspecting matches and reviewing proposed copies.
 
-## Sprints 1 and 2
+## Sprints 1–3
 
-The workspace searches six synthetic records by filename and body. Try “TCP” or “project”. Settings tests the installed Ollama model with a fixed prompt.
+The browser preview searches six synthetic records. The Windows workspace searches approved files by path and content. Settings tests the installed Ollama model with a fixed prompt.
 
-In the Windows desktop app, open **Folders**, optionally enter names to exclude, choose a folder and confirm the native prompt. **List files** enumerates names under that root. **Revoke access** clears the listing and invalidates the grant. Closing the app clears every grant. The browser preview supports sample search only.
+Open **Folders**, optionally enter names to exclude, choose a folder and confirm the native prompt. Select **Index folder**, then open **Workspace** to search. **Refresh index** reuses unchanged files and removes stale entries. Each grant has its own in-memory SQLite FTS5 database. **Revoke access** cancels indexing and drops that database. Closing the app clears every grant and index.
 
-The scanner accepts visible folders on fixed local drives. It checks the selected directory's identity each time, pins directory handles during enumeration and skips reparse points, hidden and system entries, credential locations and excluded names. It stops at 10,000 entries or 32 levels. Each approval is independent. Revoking one root leaves any other explicitly approved roots in effect. The scanner lists metadata only.
+The scanner accepts visible folders on fixed local drives. It verifies directory identity and file handles, skips links, hidden and system entries, credential locations and excluded names, and limits each scan to 10,000 entries and 32 levels. It supports UTF-8 text, Markdown, common source files, text PDFs and DOCX up to 50 MB per file. The document worker receives only bytes and has a 20-second timeout. Unreadable, empty and unsupported files are reported in Folders. Search shows up to 100 results with excerpts. Each approval is independent.
 
 Use Node 24 and run `npm ci`, then `npm run dev` for the browser preview. Run `npm test` for search checks. On Windows, install Rust stable MSVC, Visual Studio C++ Build Tools with the Windows SDK, and WebView2. Run `npm run desktop` for the native window or `npm run package` for a release executable. The model check uses Ollama on port 11434 with llama3.2:3b.
 
