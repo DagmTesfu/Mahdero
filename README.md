@@ -2,7 +2,9 @@
 
 A local desktop workspace for finding files, inspecting matches and reviewing proposed copies.
 
-## Sprints 1–4
+## Sprints 1–5
+
+For a copy plan, enable **Allow this folder as a copy destination** when granting folder access. Select up to 20 keyword results, choose **Plan copies**, select a destination and name a new folder. Review each exact path before rejecting or approving. Approval requires a second native confirmation. Plans expire after five minutes and stay in memory. Mahdero rechecks permissions, source fingerprints and destination conflicts before recording approval. Sprint 6 adds execution.
 
 The browser preview searches six synthetic records. The Windows workspace searches approved files by path and content. Settings tests the installed Ollama model with a fixed prompt.
 

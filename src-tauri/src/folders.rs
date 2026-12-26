@@ -1,6 +1,7 @@
 use serde::Serialize;
 pub(crate) mod extract;
 pub(crate) mod index;
+pub(crate) mod plan;
 #[cfg(test)]
 pub(crate) mod tests;
 use std::{
@@ -190,6 +191,7 @@ pub struct Listing {
 }
 
 pub(crate) struct Grant {
+    copy_enabled: bool,
     pub(crate) root: PathBuf,
     identity: Identity,
     excluded: Vec<String>,
@@ -201,6 +203,7 @@ impl Grant {
     pub(crate) fn new(root: PathBuf, excluded: Vec<String>) -> Result<Self, &'static str> {
         let (_, identity) = pin_root(&root)?;
         Ok(Self {
+            copy_enabled: false,
             root,
             identity,
             excluded,
@@ -353,6 +356,7 @@ pub struct Folders(Mutex<HashMap<String, Arc<Grant>>>);
 
 #[derive(Serialize)]
 pub struct Folder {
+    copy_enabled: bool,
     id: String,
     path: String,
     excluded: Vec<String>,
@@ -400,6 +404,7 @@ pub fn folders(state: tauri::State<'_, Folders>) -> Result<Vec<Folder>, &'static
     let mut folders: Vec<_> = map
         .iter()
         .map(|(id, g)| Folder {
+            copy_enabled: g.copy_enabled,
             id: id.clone(),
             path: g.root.display().to_string(),
             excluded: g.excluded.clone(),
@@ -413,6 +418,7 @@ pub fn folders(state: tauri::State<'_, Folders>) -> Result<Vec<Folder>, &'static
 pub async fn choose_folder(
     app: tauri::AppHandle,
     excluded: Vec<String>,
+    copy_enabled: bool,
 ) -> Result<bool, &'static str> {
     use tauri::Manager;
     if excluded.len() > 64
@@ -424,12 +430,16 @@ pub async fn choose_folder(
     }
     tauri::async_runtime::spawn_blocking(move || {
         let Some(root) = rfd::FileDialog::new().set_title("Choose a folder for Mahdero").pick_folder() else { return Ok(false) };
-        let grant = Grant::new(root, excluded)?;
-        let question = format!("Allow Mahdero to list and index supported files in this folder and its subfolders until you close the app?\n\n{}", grant.root.display());
+        let mut grant = Grant::new(root, excluded)?;
+        let permission = if copy_enabled {
+            "list and index files and use this folder as a destination for separately approved copy plans"
+        } else { "list and index supported files" };
+        let question = format!("Allow Mahdero to {permission} in this folder and its subfolders until you close the app?\n\n{}", grant.root.display());
         if rfd::MessageDialog::new().set_title("Mahdero folder access")
             .set_description(question).set_buttons(rfd::MessageButtons::YesNo).show() != rfd::MessageDialogResult::Yes {
             return Ok(false);
         }
+        grant.copy_enabled = copy_enabled;
         app.state::<Folders>().add(grant)?;
         Ok(true)
     }).await.map_err(|_| "Could not open the folder picker.")?
@@ -447,6 +457,7 @@ pub async fn list_files(app: tauri::AppHandle, id: String) -> Result<Listing, &'
 #[tauri::command]
 pub async fn revoke_folder(app: tauri::AppHandle, id: String) -> Result<(), &'static str> {
     use tauri::Manager;
+    app.state::<plan::Plans>().clear();
     app.state::<crate::ai::Requests>().cancel_all();
     tauri::async_runtime::spawn_blocking(move || app.state::<Folders>().remove(&id))
         .await

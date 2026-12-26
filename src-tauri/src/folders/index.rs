@@ -20,6 +20,14 @@ pub struct Hit {
 }
 
 impl Index {
+    pub(super) fn source(&self, id: &str) -> Result<Option<(String, String)>, &'static str> {
+        self.0
+            .query_row("SELECT path, stamp FROM files WHERE id=?1", [id], |r| {
+                Ok((r.get(0)?, r.get(1)?))
+            })
+            .optional()
+            .map_err(|_| ERROR)
+    }
     pub(super) fn new() -> Result<Self, &'static str> {
         let db = Connection::open_in_memory().map_err(|_| ERROR)?;
         db.execute_batch(

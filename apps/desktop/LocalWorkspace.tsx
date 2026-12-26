@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { FileText, Folder as FolderIcon, Search } from "lucide-react";
 import type { Folder } from "./Folders";
+import { CopyPlan } from "./CopyPlan";
 
 type Hit = {
   id: string;
@@ -10,13 +11,16 @@ type Hit = {
   preview: string;
   score: number;
 };
-type Result = Hit & { root: string };
+type Result = Hit & { root: string; grant: string };
 type Citation = { path: string; quote: string };
 
 export function LocalWorkspace({ openFolders }: { openFolders: () => void }) {
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState("");
   const [results, setResults] = useState<Result[]>([]);
+  const [destinations, setDestinations] = useState<Folder[]>([]);
+  const [chosen, setChosen] = useState<Result[]>([]);
+  const [planning, setPlanning] = useState(false);
   const [status, setStatus] = useState("Searching…");
   const [asking, setAsking] = useState(false);
   const [answer, setAnswer] = useState<Citation[]>([]);
@@ -72,13 +76,18 @@ export function LocalWorkspace({ openFolders }: { openFolders: () => void }) {
       try {
         const folders = await invoke<Folder[]>("folders");
         if (cancelled) return;
+        setDestinations(folders.filter((folder) => folder.copy_enabled));
         const hits = await Promise.all(
           folders.map(async (folder) => {
             const files = await invoke<Hit[]>("search_folder", {
               id: folder.id,
               query,
             });
-            return files.map((file) => ({ ...file, root: folder.path }));
+            return files.map((file) => ({
+              ...file,
+              root: folder.path,
+              grant: folder.id,
+            }));
           }),
         );
         if (cancelled) return;
@@ -106,6 +115,17 @@ export function LocalWorkspace({ openFolders }: { openFolders: () => void }) {
   }, [query, asking]);
 
   const file = results.find((item) => item.id === selected) ?? results[0];
+  if (planning)
+    return (
+      <CopyPlan
+        files={chosen}
+        destinations={destinations}
+        close={() => {
+          setPlanning(false);
+          setChosen([]);
+        }}
+      />
+    );
   return (
     <>
       <section className="results" aria-label="Search results">
@@ -170,19 +190,37 @@ export function LocalWorkspace({ openFolders }: { openFolders: () => void }) {
           </>
         )}
         <p role="status">{status}</p>
+        {!asking && chosen.length > 0 && (
+          <button className="ask" onClick={() => setPlanning(true)}>
+            Plan copies ({chosen.length})
+          </button>
+        )}
         {!asking &&
           results.map((item) => (
-            <button
-              key={item.id}
-              aria-pressed={item === file}
-              onClick={() => setSelected(item.id)}
-            >
-              <FileText />
-              <span>
-                {item.name}
-                <small>{item.root}</small>
-              </span>
-            </button>
+            <div className="result-row" key={item.id}>
+              <input
+                type="checkbox"
+                aria-label={`Select ${item.name} for copying`}
+                checked={chosen.some((f) => f.id === item.id)}
+                onChange={(e) =>
+                  setChosen(
+                    e.target.checked
+                      ? [...chosen, item]
+                      : chosen.filter((f) => f.id !== item.id),
+                  )
+                }
+              />
+              <button
+                aria-pressed={item === file}
+                onClick={() => setSelected(item.id)}
+              >
+                <FileText />
+                <span>
+                  {item.name}
+                  <small>{item.root}</small>
+                </span>
+              </button>
+            </div>
           ))}
         {!asking && !results.length && (
           <button onClick={openFolders}>

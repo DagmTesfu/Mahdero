@@ -2,7 +2,12 @@ import { useEffect, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { FolderOpen, RefreshCw } from "lucide-react";
 
-export type Folder = { id: string; path: string; excluded: string[] };
+export type Folder = {
+  id: string;
+  path: string;
+  excluded: string[];
+  copy_enabled: boolean;
+};
 type Listing = {
   files: { id: string; name: string; error: string | null }[];
   skipped: number;
@@ -49,6 +54,9 @@ function FolderCard({
   return (
     <div className="card folder">
       <h2>{folder.path}</h2>
+      <small>
+        {folder.copy_enabled ? "Copy destination enabled" : "Read only"}
+      </small>
       {folder.excluded.length > 0 && (
         <small>Excluded names · {folder.excluded.join(", ")}</small>
       )}
@@ -86,6 +94,7 @@ function FolderCard({
 export function Folders() {
   const [folders, setFolders] = useState<Folder[]>([]);
   const [excluded, setExcluded] = useState("");
+  const [copyEnabled, setCopyEnabled] = useState(false);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -104,7 +113,10 @@ export function Folders() {
         .split(",")
         .map((name) => name.trim())
         .filter(Boolean);
-      if (await invoke<boolean>("choose_folder", { excluded: names })) {
+      if (
+        await invoke<boolean>("choose_folder", { excluded: names, copyEnabled })
+      ) {
+        setCopyEnabled(false);
         setFolders(await invoke<Folder[]>("folders"));
         setExcluded("");
       }
@@ -139,6 +151,14 @@ export function Folders() {
               placeholder="Private, Archives, notes.txt"
             />
             <small>Separate file or folder names with commas.</small>
+            <label className="copy-option">
+              <input
+                type="checkbox"
+                checked={copyEnabled}
+                onChange={(e) => setCopyEnabled(e.target.checked)}
+              />
+              Allow this folder as a copy destination
+            </label>
             <button disabled={busy} onClick={choose}>
               <FolderOpen />
               Choose folder

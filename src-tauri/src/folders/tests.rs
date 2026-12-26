@@ -1,6 +1,42 @@
 use super::*;
 use tempfile::TempDir;
 
+#[test]
+fn copy_review_requires_consent_and_never_writes() {
+    let (_temp, root) = fixture();
+    fs::write(root.join("notes.txt"), "original").unwrap();
+    let mut grant = Grant::new(root.clone(), vec![]).unwrap();
+    let file = grant.refresh().unwrap().files[0].id.clone();
+    grant.copy_enabled = true;
+    let folders = Folders::default();
+    folders.add(grant).unwrap();
+    let id = folders.0.lock().unwrap().keys().next().unwrap().clone();
+    let plans = plan::Plans::default();
+    let create = |name: &str| {
+        plans.prepare(
+            &folders,
+            vec![(id.clone(), file.clone())],
+            id.clone(),
+            name.into(),
+        )
+    };
+    assert!(create("../escape").is_err());
+    assert!(create("notes.txt").is_err());
+    let first = create("Pack").unwrap();
+    assert!(!plans
+        .decide(&folders, &first.id, false, |_| panic!())
+        .unwrap());
+    assert!(plans.decide(&folders, &first.id, true, |_| true).is_err());
+    let second = create("Pack").unwrap();
+    assert!(plans.decide(&folders, &second.id, true, |_| true).unwrap());
+    assert!(plans.decide(&folders, &second.id, true, |_| true).is_err());
+    assert!(!root.join("Pack").exists());
+    let third = create("Pack").unwrap();
+    fs::write(root.join("notes.txt"), "changed source").unwrap();
+    assert!(plans.decide(&folders, &third.id, true, |_| true).is_err());
+    assert!(!root.join("Pack").exists());
+}
+
 pub(crate) fn fixture() -> (TempDir, PathBuf) {
     // Windows normally places temp directories inside the blocked AppData tree.
     let temp = tempfile::Builder::new()

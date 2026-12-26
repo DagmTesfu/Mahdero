@@ -81,6 +81,7 @@ fn main() {
     }
     tauri::Builder::default()
         .manage(folders::Folders::default())
+        .manage(folders::plan::Plans::default())
         .manage(ai::Requests::default())
         .setup(|app| {
             tauri::WebviewWindowBuilder::from_config(app, &app.config().app.windows[0])?
@@ -104,6 +105,8 @@ fn main() {
             folders::index_folder,
             folders::search_folder,
             folders::revoke_folder,
+            folders::plan::prepare_plan,
+            folders::plan::decide_plan,
         ])
         .run(tauri::generate_context!())
         .expect("Mahdero failed to start");
